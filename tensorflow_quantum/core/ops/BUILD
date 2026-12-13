@@ -350,6 +350,18 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "parse_context_test",
+    srcs = ["parse_context_test.cc"],
+    deps = [
+        ":parse_context",
+        "@com_google_absl//absl/synchronization",
+        "@com_google_googletest//:gtest_main",
+        "@local_config_tf//:libtensorflow_framework",
+        "@local_config_tf//:tf_header_lib",
+    ],
+)
+
 cc_binary(
     name = "_tfq_calculate_unitary_op.so",
     srcs = [
@@ -454,6 +466,19 @@ cc_library(
     #     ],
     # }),
     deps = [
+        "@local_config_tf//:libtensorflow_framework",
+        "@local_config_tf//:tf_header_lib",
+    ],
+)
+
+cc_test(
+    name = "tfq_simulate_utils_test",
+    size = "small",
+    srcs = ["tfq_simulate_utils_test.cc"],
+    linkstatic = 0,
+    deps = [
+        ":tfq_simulate_utils",
+        "@com_google_googletest//:gtest_main",
         "@local_config_tf//:libtensorflow_framework",
         "@local_config_tf//:tf_header_lib",
     ],

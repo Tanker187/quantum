@@ -83,7 +83,8 @@ concurrency:
   cancel-in-progress: true
   group: ${{github.workflow}}-${{github.event.pull_request.number||github.ref}}
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   test-compatibility:
@@ -91,11 +92,13 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out a copy of the TFQ git repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python ${{inputs.py_version || env.py_version}}
         id: python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{inputs.py_version || env.py_version}}
           architecture: ${{inputs.arch || env.arch}}
@@ -113,25 +116,29 @@ jobs:
           pip install --upgrade cirq~=1.0.dev
 
       - name: Configure Bazel options
+        env:
+          CACHE_HIT: ${{steps.python.outputs.cache-hit}}
+          USE_TEST_CACHE: ${{github.event.inputs.use_test_cache}}
+          USE_DISK_CACHE: ${{github.event.inputs.use_disk_cache}}
         run: |
           # If we didn't get a cache hit on the installed Python environment,
           # something's changed, and we want to make sure to re-run all tests.
-          if [[ "${{steps.python.outputs.cache-hit}}" == "true"
-                && "${{github.event.inputs.use_test_cache}}" != "false" ]]; then
+          if [[ "$CACHE_HIT" == "true"
+                && "$USE_TEST_CACHE" != "false" ]]; then
             echo "use_test_cache=auto" >> "$GITHUB_ENV"
           else
             echo "use_test_cache=no" >> "$GITHUB_ENV"
           fi
           # Use the disk cache unless told not to.
-          if [[ "${{github.event.inputs.use_disk_cache}}" != "false" ]]; then
+          if [[ "$USE_DISK_CACHE" != "false" ]]; then
             echo "use_disk_cache=true" >> "$GITHUB_ENV"
           else
             echo "use_disk_cache=false" >> "$GITHUB_ENV"
           fi
 
       - name: Set up Bazel with caching
-        if: env.use_bazel_disk_cache == 'true'
-        uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+        if: env.use_disk_cache == 'true'
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         env:
           USE_BAZEL_VERSION: ${{inputs.bazel_version || env.bazel_version}}
         with:
@@ -144,8 +151,8 @@ jobs:
             test --cache_test_results=${{env.use_test_cache}}
 
       - name: Set up Bazel without caching
-        if: env.use_bazel_disk_cache == 'false'
-        uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+        if: env.use_disk_cache == 'false'
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         env:
           USE_BAZEL_VERSION: ${{inputs.bazel_version || env.bazel_version}}
         with:
@@ -177,7 +184,7 @@ jobs:
         if: >-
           github.event.inputs.save_artifacts == 'true'
           && (failure() || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bazel-out
           retention-days: 7
